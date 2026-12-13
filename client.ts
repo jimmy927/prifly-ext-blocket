@@ -129,7 +129,8 @@ export class Blocket {
     const ahead = this.queue;
     const run = this.send(ahead, url.href, ACCEPT[want], signal);
     // A call cancelled in the queue ends before those ahead of it: the next still waits for them.
-    this.queue = Promise.allSettled([ahead, run]);
+    // Holding no value, or every answer ever given would stay reachable through the chain.
+    this.queue = Promise.allSettled([ahead, run]).then(() => undefined);
     return run;
   }
 

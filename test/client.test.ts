@@ -171,16 +171,31 @@ test("a refusal that begins while a call sleeps stops it from sending", async ()
   expect(h.seen).toHaveLength(1);
 });
 
+test("the queue keeps no answer and no error once the calls are over", async () => {
+  const b = await body();
+  const h = harness(() => json(b));
+  await h.call("blocket_search", { query: "a" });
+  await expect(h.call("blocket_search", { query: "b" }, AbortSignal.abort())).rejects.toThrow(
+    CANCELLED,
+  );
+  await h.call("blocket_search", { query: "c" });
+  expect(await (h.client as unknown as { queue: Promise<unknown> }).queue).toBeUndefined();
+});
+
 test("the real sleep is cut short by its signal and clears its timer", async () => {
+  const set = spyOn(globalThis, "setTimeout");
   const cleared = spyOn(globalThis, "clearTimeout");
   try {
     const cancel = new AbortController();
     const end = watch(realDeps.sleep(GAP_MAX_MS, cancel.signal));
+    const timer = set.mock.results[0]?.value;
+    expect(timer).toBeDefined();
     cancel.abort();
     await settle();
     expect(end.error).toBeDefined();
-    expect(cleared).toHaveBeenCalledTimes(1);
+    expect(cleared).toHaveBeenCalledWith(timer);
   } finally {
+    set.mockRestore();
     cleared.mockRestore();
   }
 });
