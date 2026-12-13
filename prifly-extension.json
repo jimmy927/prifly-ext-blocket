@@ -1,7 +1,7 @@
 {
   "id": "blocket",
   "name": "Blocket",
-  "description": "Search Blocket (blocket.se), Sweden's classifieds site, and read one ad in full: general items, cars, boats and motorcycles. Read-only and slow on purpose: one page per search, one request at a time with a pause, a modest hourly cap.",
+  "description": "Search Blocket (blocket.se), Sweden's classifieds site, and read one ad in full: general items, cars, boats and motorcycles. Read-only and slow on purpose: one page per search, one request at a time, a random 15-30 s apart.",
   "version": "0.1.0",
   "main": "index.ts",
   "prompt": "prompt.md"

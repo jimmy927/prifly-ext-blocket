@@ -3,7 +3,7 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
-  "description": "A prifly extension: read-only Blocket (blocket.se) search and ad reading from any session — one page per search, one request at a time, a modest hourly cap.",
+  "description": "A prifly extension: read-only Blocket (blocket.se) search and ad reading from any session — one page per search, one request at a time, a random 15-30 s apart.",
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",

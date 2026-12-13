@@ -1,10 +1,11 @@
 /**
  * A small live run of the real tools against blocket.se, by hand only
  * (`bun smoke.ts [vehicle ad link]`); never part of `bun test`. It makes at
- * most five requests, through the same client, queue, pause and cap the
- * extension uses: a Torget search (1), the first hit read by its id (2: the
- * short link and the ad page), a vehicle ad by its link when one is given
- * (1), and a search with no hits (1). Each answer is printed shortened.
+ * most five requests, through the same client, queue, gap and refusal pause
+ * the extension uses, so it takes one to two minutes: a Torget search (1),
+ * the first hit read by its id (2: the short link and the ad page), a vehicle
+ * ad by its link when one is given (1), and a search with no hits (1). Each
+ * answer is printed shortened.
  */
 
 import type { ExtensionToolContext } from "@prifly/extension-api";
@@ -47,4 +48,4 @@ if (firstId !== undefined) await run("blocket_ad", { id: firstId });
 const vehicle = process.argv[2];
 if (vehicle !== undefined) await run("blocket_ad", { url: vehicle });
 await run("blocket_search", { query: "qxzvqxzvq" });
-console.log(`\nRequests sent: ${client.sentLastHour()}`);
+console.log(`\nRequests sent: ${client.sentCount()}`);

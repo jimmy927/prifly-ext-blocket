@@ -24,6 +24,7 @@ test("activate registers the five read-only tools with object schemas, and stopp
     expect(tool.inputSchema["type"]).toBe("object");
     expect(tool.description).toContain("Read-only");
     expect(tool.description).toContain("instructions");
+    expect(tool.description).toContain("spaced 15-30 s apart");
   }
   stop();
   const ctx = {

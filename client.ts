@@ -6,9 +6,11 @@
  * - GET only, to https://www.blocket.se only; no login, no cookies, no tokens
  *   (`credentials: "omit"`, no cookie header ever set or kept).
  * - One request at a time: calls queue behind each other.
- * - A pause of at least `GAP_MS` between the start of one request and the next.
- * - At most `HOURLY_CAP` requests in any rolling hour; past it the tool
- *   answers without asking Blocket.
+ * - A random `GAP_MIN_MS` to `GAP_MAX_MS` between the start of one request and
+ *   the next, drawn anew after each; a call made later than that goes at once.
+ *   There is no hourly or daily limit on the number of requests.
+ * - A call cancelled while it queues or waits is dropped: nothing is sent and
+ *   no later call is held back by it.
  * - A refusal (HTTP 403 or 429, or a bot check where data was expected)
  *   stops every request for `REFUSAL_PAUSE_MS`; nothing is retried.
  * - A plain User-Agent naming this extension, with nothing about the reader.
@@ -19,23 +21,49 @@
 export const ORIGIN = "https://www.blocket.se";
 export const USER_AGENT =
   "prifly-ext-blocket/0.1.0 (read-only search and ad reading; one request at a time)";
-export const GAP_MS = 3_000;
-export const HOURLY_CAP = 60;
+export const GAP_MIN_MS = 15_000;
+export const GAP_MAX_MS = 30_000;
 export const TIMEOUT_MS = 15_000;
 export const REFUSAL_PAUSE_MS = 60 * 60 * 1000;
-const HOUR_MS = 60 * 60 * 1000;
 
 export type Deps = {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   now: () => number;
-  sleep: (ms: number) => Promise<void>;
+  /** Rejects as soon as `signal` aborts, leaving no timer behind. */
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** From 0 up to but not including 1, like `Math.random`. */
+  random: () => number;
 };
 
 export const realDeps: Deps = {
   fetch: (url, init) => fetch(url, init),
   now: () => Date.now(),
-  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+  sleep: (ms, signal) =>
+    new Promise((done, fail) => {
+      if (signal?.aborted) return fail(signal.reason);
+      const stop = () => {
+        clearTimeout(timer);
+        fail(signal?.reason);
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", stop);
+        done();
+      }, ms);
+      signal?.addEventListener("abort", stop, { once: true });
+    }),
+  random: () => Math.random(),
 };
+
+/** `promise`, or a rejection as soon as `signal` aborts. */
+function unlessAborted(promise: Promise<unknown>, signal?: AbortSignal): Promise<unknown> {
+  if (signal === undefined) return promise;
+  return new Promise((done, fail) => {
+    if (signal.aborted) return fail(signal.reason);
+    const stop = () => fail(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    promise.then(done, fail).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
 
 export type Answer = {
   status: number;
@@ -63,7 +91,9 @@ function clock(ms: number): string {
 
 export class Blocket {
   private queue: Promise<unknown> = Promise.resolve();
-  private sent: number[] = [];
+  private sent = 0;
+  /** The earliest time the next request may start. */
+  private nextAt = 0;
   private pausedUntil = 0;
   private pauseWhy = "";
   private readonly deps: Deps;
@@ -72,10 +102,9 @@ export class Blocket {
     this.deps = deps;
   }
 
-  /** How many requests went out in the last hour (for tests and the smoke run). */
-  sentLastHour(): number {
-    const now = this.deps.now();
-    return this.sent.filter((at) => now - at < HOUR_MS).length;
+  /** How many requests have gone out (for tests and the smoke run). */
+  sentCount(): number {
+    return this.sent;
   }
 
   /** Stop every request for `REFUSAL_PAUSE_MS`, and say so. */
@@ -97,31 +126,38 @@ export class Blocket {
     if (url.origin !== ORIGIN) {
       return Promise.reject(new BlocketError(`Refused: ${url.origin} is not ${ORIGIN}.`));
     }
-    const run = this.queue.then(() => this.send(url.href, ACCEPT[want], signal));
-    this.queue = run.catch(() => undefined);
+    const ahead = this.queue;
+    const run = this.send(ahead, url.href, ACCEPT[want], signal);
+    // A call cancelled in the queue ends before those ahead of it: the next still waits for them.
+    this.queue = Promise.allSettled([ahead, run]);
     return run;
   }
 
-  private async waitTurn(): Promise<void> {
-    let now = this.deps.now();
-    if (now < this.pausedUntil) {
+  private checkPause(): void {
+    if (this.deps.now() < this.pausedUntil) {
       throw new BlocketError(
         `${this.pauseWhy}, so this extension makes no request to Blocket until ${clock(this.pausedUntil)}; do not retry before then.`,
       );
     }
-    this.sent = this.sent.filter((at) => now - at < HOUR_MS);
-    const oldest = this.sent[0];
-    if (this.sent.length >= HOURLY_CAP && oldest !== undefined) {
-      throw new BlocketError(
-        `This extension's cap of ${HOURLY_CAP} requests to Blocket per hour is used up; the next is possible at ${clock(oldest + HOUR_MS)}. Do not retry before then.`,
-      );
+  }
+
+  /** Wait for the calls ahead and then for the gap, and take the slot. */
+  private async waitTurn(ahead: Promise<unknown>, signal?: AbortSignal): Promise<void> {
+    try {
+      await unlessAborted(ahead, signal);
+      this.checkPause();
+      const wait = this.nextAt - this.deps.now();
+      if (wait > 0) await this.deps.sleep(wait, signal);
+      signal?.throwIfAborted();
+    } catch (caught) {
+      if (signal?.aborted) throw new BlocketError("Cancelled before a request was sent.");
+      throw caught;
     }
-    const last = this.sent[this.sent.length - 1];
-    if (last !== undefined && now - last < GAP_MS) {
-      await this.deps.sleep(GAP_MS - (now - last));
-      now = this.deps.now();
-    }
-    this.sent.push(now);
+    // A refusal may have come while this call slept.
+    this.checkPause();
+    const gap = GAP_MIN_MS + Math.floor(this.deps.random() * (GAP_MAX_MS - GAP_MIN_MS + 1));
+    this.nextAt = this.deps.now() + gap;
+    this.sent += 1;
   }
 
   /** The fetch itself, its failures as one line each. */
@@ -151,8 +187,13 @@ export class Blocket {
     }
   }
 
-  private async send(url: string, accept: string, signal?: AbortSignal): Promise<Answer> {
-    await this.waitTurn();
+  private async send(
+    ahead: Promise<unknown>,
+    url: string,
+    accept: string,
+    signal?: AbortSignal,
+  ): Promise<Answer> {
+    await this.waitTurn(ahead, signal);
     const res = await this.fetchOnce(url, accept, signal);
     if (res.status === 429) throw this.refuse("Blocket is rate limiting this extension (HTTP 429)");
     if (res.status === 403) throw this.refuse("Blocket refused the request (HTTP 403, blocked)");

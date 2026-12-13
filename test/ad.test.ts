@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GAP_MS } from "../client";
+import { GAP_MIN_MS } from "../client";
 import { fixture, harness, html, hydrationPage, redirect } from "./harness";
 
 const TORGET_URL = "https://www.blocket.se/recommerce/forsale/item/10000001";
@@ -50,7 +50,7 @@ describe("a Torget ad", () => {
     );
     const text = await h.call("blocket_ad", { id: 10000001 });
     expect(h.seen.map((s) => s.url)).toEqual(["https://www.blocket.se/10000001", TORGET_URL]);
-    expect(h.sleeps).toEqual([GAP_MS]);
+    expect(h.sleeps).toEqual([GAP_MIN_MS]);
     expect(text).toStartWith('# Testcykel 28" damram');
   });
 

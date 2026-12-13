@@ -42,10 +42,9 @@ code stays conservative and enforces, for all sessions together
 - **Read only**: HTTP GET only, to `https://www.blocket.se` only. No login,
   no cookies (`credentials: "omit"`, no cookie header), no tokens, no
   messaging, bidding, saving or posting.
-- **One request at a time**, queued, with **at least 3 s** between one
-  request and the next.
-- **At most 60 requests in any rolling hour**; past that, the tools answer
-  without asking Blocket.
+- **One request at a time**, queued, with a **random 15–30 s** between one
+  request and the next. A request made later than that goes at once. There is
+  no hourly or daily limit on the number of requests.
 - **No crawling, paging or polling**: a search returns one page and nothing
   fetches the next by itself; reading an ad is one request with a link (two
   with a bare id: Blocket's short link redirects once).
@@ -57,6 +56,11 @@ code stays conservative and enforces, for all sessions together
 
 The limits live in memory: they hold while prifly runs and start fresh when
 the extension restarts.
+
+A call can therefore take 15–30 s, and several queued calls can take minutes; that is
+normal, not a failure. `blocket_ad` with a bare id takes at least 15–30 s even
+when nothing else is queued, since its two requests are spaced too. A call
+cancelled while it waits sends nothing and does not delay the others.
 
 ## How it reads Blocket
 
@@ -88,4 +92,5 @@ so if you have Blocket's written permission yourself (see above).
 `bun test`, `bun run typecheck`, `bun run check`. Tests run over trimmed,
 invented fixtures in `test/fixtures/` (no real ads or sellers) and never
 touch the network. `bun smoke.ts [vehicle ad link]` is a by-hand live run of
-the real tools: at most five requests, through the same limits.
+the real tools: at most five requests, through the same limits, so it takes one
+to two minutes.
