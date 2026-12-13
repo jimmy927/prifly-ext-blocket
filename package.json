@@ -1,0 +1,22 @@
+{
+  "name": "prifly-ext-blocket",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "description": "A prifly extension: read-only Blocket (blocket.se) search and ad reading from any session — one page per search, one request at a time, a modest hourly cap.",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "biome check .",
+    "smoke": "bun smoke.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.14",
+    "@prifly/extension-api": "github:jimmy927/prifly-extension-api#v0.18.1",
+    "@types/bun": "^1.1.14",
+    "typescript": "^7.0.2"
+  }
+}

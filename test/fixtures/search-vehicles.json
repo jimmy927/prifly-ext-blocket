@@ -1,0 +1,74 @@
+{
+  "docs": [
+    {
+      "type": "motor",
+      "id": "20000001",
+      "main_search_key": "SEARCH_ID_CAR_USED",
+      "heading": "Volvo V60",
+      "location": "Exempelby",
+      "flags": [],
+      "timestamp": 1796947200000,
+      "canonical_url": "https://www.blocket.se/mobility/item/20000001",
+      "price": { "amount": 55000, "currency_code": "SEK", "price_unit": "kr" },
+      "year": 2013,
+      "mileage": 27664,
+      "mileage_unit": "SCANDINAVIAN_MILE",
+      "dealer_segment": "Privat",
+      "regno": "ABC123",
+      "chassis_number": "INVENTED0000000001",
+      "make": "Volvo",
+      "model": "V60",
+      "transmission": "Automatisk",
+      "fuel": "Diesel",
+      "image_urls": [
+        "https://images.blocketcdn.se/dynamic/default/item/20000001/00000000-0000-4000-8000-000000000011"
+      ],
+      "ad_id": 20000001
+    },
+    {
+      "type": "boat",
+      "id": "20000002",
+      "main_search_key": "SEARCH_ID_BOAT_USED",
+      "heading": "Daycruiser i fint skick",
+      "location": "Provstad",
+      "flags": [],
+      "timestamp": 1796860800000,
+      "canonical_url": "https://www.blocket.se/mobility/item/20000002",
+      "price": { "amount": 300000, "currency_code": "SEK", "price_unit": "kr" },
+      "year": 1987,
+      "dealer_segment": "Företag",
+      "organisation_name": "Exempelbåtar AB",
+      "motor_type": "Inombordare",
+      "length": 22,
+      "width": 0,
+      "boat_class": "Daycruiser",
+      "make": "Exempel",
+      "image_urls": [],
+      "ad_id": 20000002
+    },
+    {
+      "type": "motor",
+      "id": "20000003",
+      "main_search_key": "SEARCH_ID_MC_USED",
+      "heading": "Yamaha MT-09",
+      "location": "Låtsasköping",
+      "flags": [],
+      "timestamp": 1796774400000,
+      "canonical_url": "https://www.blocket.se/mobility/item/20000003",
+      "price": { "amount": 99900, "currency_code": "SEK", "price_unit": "kr" },
+      "year": 2022,
+      "mileage": 463,
+      "dealer_segment": "Privat",
+      "make": "Yamaha",
+      "fuel": "Bensin",
+      "volume": 890,
+      "ad_id": 20000003
+    }
+  ],
+  "metadata": {
+    "params": { "sort": ["PRICE_ASC"] },
+    "result_size": { "match_count": 3, "group_count": 3 },
+    "paging": { "param": "page", "current": 1, "last": 1 },
+    "sort": "PRICE_ASC"
+  }
+}

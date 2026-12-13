@@ -1,0 +1,65 @@
+{
+  "docs": [
+    {
+      "type": "bap",
+      "id": "10000001",
+      "main_search_key": "SEARCH_ID_BAP_ALL",
+      "heading": "Testcykel 28\" damram",
+      "location": "Exempelby",
+      "image": {
+        "url": "https://images.blocketcdn.se/dynamic/default/item/10000001/00000000-0000-4000-8000-000000000001",
+        "height": 600,
+        "width": 800
+      },
+      "flags": ["private"],
+      "timestamp": 1796947200000,
+      "coordinates": { "lat": 59.0, "lon": 18.0, "accuracy": 5 },
+      "ad_type": 67,
+      "labels": [{ "id": "private", "text": "Privat", "type": "SECONDARY" }],
+      "canonical_url": "https://www.blocket.se/recommerce/forsale/item/10000001",
+      "extras": [],
+      "price": { "amount": 1490, "currency_code": "SEK", "price_unit": "kr" },
+      "distance": 0,
+      "trade_type": "Säljes",
+      "image_urls": [
+        "https://images.blocketcdn.se/dynamic/default/item/10000001/00000000-0000-4000-8000-000000000001",
+        "https://images.blocketcdn.se/dynamic/default/item/10000001/00000000-0000-4000-8000-000000000002"
+      ],
+      "ad_id": 10000001
+    },
+    {
+      "type": "bap",
+      "id": "10000002",
+      "heading": "Elcykel från butik",
+      "location": "Provstad",
+      "flags": ["retailer", "shipping_exists"],
+      "timestamp": 1796860800000,
+      "canonical_url": "https://www.blocket.se/recommerce/forsale/item/10000002",
+      "price": { "amount": 24900, "currency_code": "SEK", "price_unit": "kr" },
+      "organisation_name": "Exempelcykel AB ",
+      "trade_type": "Säljes",
+      "image_urls": [],
+      "ad_id": 10000002
+    },
+    {
+      "type": "bap",
+      "id": "10000003",
+      "heading": "Barncykel, hämtas",
+      "location": "Låtsasköping",
+      "flags": ["private"],
+      "timestamp": 1796774400000,
+      "canonical_url": "https://www.blocket.se/recommerce/forsale/item/10000003",
+      "trade_type": "Bortskänkes",
+      "ad_id": 10000003
+    }
+  ],
+  "filters": [{ "name": "q", "type": "QUERY_FILTER", "value": "cykel" }],
+  "metadata": {
+    "params": { "q": ["cykel"], "sort": ["RELEVANCE"] },
+    "search_key": "SEARCH_ID_BAP_COMMON",
+    "result_size": { "match_count": 4321, "group_count": 4321 },
+    "paging": { "param": "page", "current": 1, "last": 4 },
+    "sort": "RELEVANCE",
+    "is_end_of_paging": false
+  }
+}
