@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { VaultFileResult } from "@prifly/extension-api";
 import { KEY_LIFETIME_MS, PREFIX } from "../connect";
 import { LOGIN_ID, signedIn, TOKEN } from "./data";
-import { harness, redirect } from "./harness";
+import { harness, type Options, redirect } from "./harness";
 
 type Cookie = { name: string; value: string; domain: string; path: string; expires: number };
 const cookie = (over: Partial<Cookie> = {}): Cookie => ({
@@ -224,15 +224,31 @@ test("re-connecting with the cookie already in use still checks it with Blocket,
   expect(h.vault.filed).toEqual([]);
 });
 
-test("a keep-the-key check: once vault.file exists, the same line connects", async () => {
-  let ready = false;
-  const h = harness(signedIn(), {
-    file: async () => {
-      ready = true;
-      return { outcome: "accepted", level: 1 };
-    },
-  });
+test("the key survives an older prifly: the same line connects once vault.file is there", async () => {
+  const options: Options = { features: ["vault-ssh"] };
+  const h = harness(signedIn(), options);
   const printed = await runScript(await connect(h), [cookie()]);
+  expect(await connect(h, printed)).toContain("prifly must be updated");
+  expect(h.vault.filed).toEqual([]);
+  options.features = ["vault-file"];
   expect(await connect(h, printed)).toContain("is connected");
-  expect(ready).toBe(true);
+  expect(h.vault.filed).toHaveLength(1);
+});
+
+test("the script says the extension needs an update for a cookie too long to seal", async () => {
+  const h = harness(signedIn());
+  await connect(h);
+  expect(await connect(h, "blocket-error: the login value is too long to seal")).toContain(
+    "needs an update",
+  );
+});
+
+test("a failed filing that produced something says it may have been stored", async () => {
+  const said = await outcome({
+    outcome: "failed",
+    message: "x",
+    produced: true,
+  } as unknown as VaultFileResult);
+  expect(said).toContain("may have been stored");
+  expect(said).not.toContain("nothing was stored");
 });

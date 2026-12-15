@@ -101,9 +101,11 @@ export class Connector {
       throw new BlocketError(
         line.startsWith("blocket-not-signed-in")
           ? "The saved login has no Blocket login: follow the sign-in steps in the Blocket instructions, then connect again from the start."
-          : line.startsWith("blocket-error")
-            ? `The script could not read the saved login (${line.slice(0, 120)}): sign in again with sign-in step 2 in the Blocket instructions, then ${again}`
-            : `That is not the line the script prints (it starts with "${PREFIX}"): ${again}`,
+          : line.startsWith("blocket-error: the login value is too long")
+            ? "Blocket's login cookie is longer than this extension can seal: the extension needs an update; nothing was stored."
+            : line.startsWith("blocket-error")
+              ? `The script could not read the saved login (${line.slice(0, 120)}): sign in again with sign-in step 2 in the Blocket instructions, then ${again}`
+              : `That is not the line the script prints (it starts with "${PREFIX}"): ${again}`,
       );
     }
     let value: string;
@@ -169,7 +171,9 @@ export class Connector {
       case "timed out":
         return "The card timed out with no answer: nothing was stored. Call blocket_connect again to start over.";
       case "failed":
-        return `Filing failed: ${hide(result.message)}; nothing was stored.`;
+        return result.produced === true
+          ? `Filing failed: ${hide(result.message)}; something may have been stored: check the vault entry ${SESSION_ENTRY}, and connect again if it is missing.`
+          : `Filing failed: ${hide(result.message)}; nothing was stored.`;
       case "refused":
         return `prifly refused to file the login: ${hide(result.message)}. Nothing was stored.`;
       default:
