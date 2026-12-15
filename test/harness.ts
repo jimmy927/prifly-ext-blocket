@@ -5,13 +5,28 @@
  * machine. With `holdSleeps`, a sleep lasts until the test wakes it.
  */
 
-import type { ExtensionToolContext } from "@prifly/extension-api";
+import type {
+  ExtensionToolContext,
+  ExtensionVaultApi,
+  VaultFileRequest,
+  VaultFileResult,
+} from "@prifly/extension-api";
 import { Blocket } from "../client";
+import { makeServices } from "../services";
 import { blocketTools } from "../tools";
 
 export type Seen = { url: string; init: RequestInit; at: number };
 export type Held = { ms: number; wake: () => void; aborted: boolean };
-export type Options = { random?: () => number; holdSleeps?: boolean };
+export type Options = {
+  random?: () => number;
+  holdSleeps?: boolean;
+  /** The stored login (default none); `file` answers vault.file (default: accepted at level 1). */
+  token?: string | null;
+  file?: (name: string, request: VaultFileRequest) => Promise<VaultFileResult>;
+  /** Leave `vault.file` out, as an older prifly does. */
+  noFile?: boolean;
+  features?: readonly string[];
+};
 export type Route = (url: string) => Response | Promise<Response>;
 
 export const START = Date.UTC(2026, 11, 13, 12, 0, 0);
@@ -64,7 +79,29 @@ export function harness(route: Route, options: Options = {}) {
       }),
     random: options.random ?? (() => 0),
   });
-  const tools = blocketTools(() => client);
+  const vault = {
+    token: options.token ?? null,
+    filed: [] as { name: string; request: VaultFileRequest }[],
+    reads: 0,
+  };
+  const api: ExtensionVaultApi = {
+    read: async (name) => {
+      vault.reads += 1;
+      return name === "blocket-session" ? vault.token : null;
+    },
+    ...(options.noFile
+      ? {}
+      : {
+          file: async (name: string, request: VaultFileRequest) => {
+            vault.filed.push({ name, request });
+            return (
+              (await options.file?.(name, request)) ?? { outcome: "accepted" as const, level: 1 }
+            );
+          },
+        }),
+  };
+  const services = makeServices(client, () => ({ vault: api, features: options.features }));
+  const tools = blocketTools(() => services);
   const call = (
     name: string,
     args: Record<string, unknown>,
@@ -81,6 +118,8 @@ export function harness(route: Route, options: Options = {}) {
     sleeps,
     held,
     client,
+    services,
+    vault,
     tools,
     maxInFlight: () => maxInFlight,
     advance: (ms: number) => {

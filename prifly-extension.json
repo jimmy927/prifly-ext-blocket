@@ -1,8 +1,9 @@
 {
   "id": "blocket",
   "name": "Blocket",
-  "description": "Search Blocket (blocket.se), Sweden's classifieds site, and read one ad in full: general items, cars, boats and motorcycles. Read-only and slow on purpose: one page per search, one request at a time, a random 15-30 s apart.",
-  "version": "0.1.0",
+  "description": "Search Blocket (blocket.se), Sweden's classifieds site, read one ad in full (general items, cars, boats and motorcycles), and, once the reader connects their Blocket login, read their own conversations and price offers. Read-only and slow on purpose: one request at a time, a random 15-30 s apart.",
+  "version": "0.2.0",
   "main": "index.ts",
-  "prompt": "prompt.md"
+  "prompt": "prompt.md",
+  "vault": ["blocket-session"]
 }

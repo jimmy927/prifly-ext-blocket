@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { ExtensionApi, ExtensionTool, ExtensionToolContext } from "@prifly/extension-api";
 import { activate } from "../index";
 
-test("activate registers the five read-only tools with object schemas, and stopping disables them", async () => {
+test("activate registers the seven read-only tools with object schemas, and stopping disables them", async () => {
   let tools: ExtensionTool[] = [];
   const api = {
     tools: {
@@ -19,6 +19,9 @@ test("activate registers the five read-only tools with object schemas, and stopp
     "blocket_search_boats",
     "blocket_search_motorcycles",
     "blocket_ad",
+    "blocket_connect",
+    "blocket_messages",
+    "blocket_conversation",
   ]);
   for (const tool of tools) {
     expect(tool.inputSchema["type"]).toBe("object");

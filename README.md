@@ -2,8 +2,8 @@
 
 A prifly extension: read-only Blocket (blocket.se) from any session. You ask
 in plain words ("find a desk under 1 500 kr in Uppsala", "diesel Volvos from
-2012 in Västra Götaland, cheapest first", "read that ad") and the session
-answers through five tools:
+2012 in Västra Götaland, cheapest first", "read that ad", "what happened to my
+price offer on the phone?") and the session answers through seven tools:
 
 - `blocket_search`: Torget, everything that is not a vehicle — `query`,
   `category` (one of Blocket's 11 top categories) or `subCategory` (a code
@@ -22,6 +22,18 @@ answers through five tools:
 - `blocket_ad` (`url` or `id`): one ad in full — title, price, status, seller
   type (private, or company with its name), location, category, last change,
   details, every picture URL, link and description.
+- `blocket_connect` (optional `sealed`): connects your Blocket login once, so
+  the two tools below work (see "Connecting your Blocket login").
+- `blocket_messages` (`page`): your conversations, 20 ad groups a page, newest
+  first: ad title, id, link and status; per conversation the other party,
+  unread count, last message time, who wrote it, a preview and the
+  conversation id. The preview is Blocket's own wording and can be wrong about
+  why an offer ended; the amount and real state come from the next tool.
+- `blocket_conversation` (`id` or a `https://www.blocket.se/messages/id/<id>`
+  link): one conversation: its price offers first (amount, when sent, your
+  note, the real state from Blocket's message type: waiting, accepted,
+  declined or expired, with the status page), then the latest 50 messages
+  oldest first, times in Stockholm time.
 
 Names are matched without case or Swedish letters (`vastra gotaland`,
 `automatisk`, `volvo`); the known values are in `codes.json`, taken from the
@@ -39,20 +51,28 @@ before using it. The terms of that e-mail have not been reviewed here, so the
 code stays conservative and enforces, for all sessions together
 (`client.ts`):
 
-- **Read only**: HTTP GET only, to `https://www.blocket.se` only. No login,
-  no cookies (`credentials: "omit"`, no cookie header), no tokens, no
-  messaging, bidding, saving or posting.
+- **Read only**: HTTP GET only, to `https://www.blocket.se` only. Searches
+  and ads are public and send no cookie (`credentials: "omit"`). Only the
+  conversation tools send your Blocket login (the `__flt` cookie, nothing
+  else), and only to `/messages` and the two message-list paths of
+  `/messages/api/conversations/users/<id>/` (an allowlist in `client.ts`),
+  through the same queue. Never a write: no messaging, bidding, accepting or
+  declining, saving, reporting or posting, and nothing is marked as read.
 - **One request at a time**, queued, with a **random 15–30 s** between one
   request and the next. A request made later than that goes at once. There is
   no hourly or daily limit on the number of requests.
 - **No crawling, paging or polling**: a search returns one page and nothing
-  fetches the next by itself; reading an ad is one request with a link (two
+  fetches the next by itself; the same holds for your conversations, and
+  nothing watches for new messages; reading an ad is one request with a link (two
   with a bare id: Blocket's short link redirects once).
 - **A refusal stops everything**: HTTP 429 or 403, or a web page where search
   data was expected (a bot check), pauses every request for an hour, and
-  nothing is retried.
-- **A plain, honest User-Agent**: `prifly-ext-blocket/0.1.0 (read-only search
-  and ad reading; one request at a time)` — nothing about the reader.
+  nothing is retried. An expired login (HTTP 401 or a redirect to a login
+  page) and a login that must pass BankID once (HTTP 403 with
+  `eid-verification-required`) are not refusals: one line says how to fix it
+  and nothing is paused.
+- **A plain, honest User-Agent**: `prifly-ext-blocket/0.2.0 (read-only; one
+  request at a time)` — nothing about the reader.
 
 The limits live in memory: they hold while prifly runs and start fresh when
 the extension restarts.
@@ -76,6 +96,15 @@ checked against live answers on 2026-12-13:
 - A vehicle ad: its page `/mobility/item/<id>`, read from its schema.org
   JSON-LD and its markup.
 - An id alone: `/<id>`, which redirects to the ad's page.
+- Your messages (needs the login): `GET /messages` (the page that holds your
+  user id), then
+  `/messages/api/conversations/users/<id>/conversationgroups?offset=…&limit=20&numberOfConversationsInGroup=10`
+  and `/messages/api/conversations/users/<id>/conversations/<conversation>/messages?order=desc&size=50`.
+  Dates have no zone and are UTC; they are shown in Stockholm time. A price
+  offer and its outcome share the transaction in their status link; the state
+  is taken from the message type, never its wording, and a type this
+  extension does not know is shown as Blocket's own words next to the last
+  known state, never guessed. Checked live on 2026-12-15.
 
 Every answer is checked; each of these is one line back to the session: no
 hits, an ad removed or not found (HTTP 404/410), a refusal or rate limit
@@ -84,13 +113,44 @@ update), a server fault, a network error and a timeout (15 s).
 
 ## Set up
 
-Nothing to configure: enable **Blocket** in Settings → Extensions. Only do
-so if you have Blocket's written permission yourself (see above).
+Enable **Blocket** in Settings → Extensions. Only do so if you have Blocket's
+written permission yourself (see above). Searching and reading ads need
+nothing more. Reading your own conversations needs your Blocket login, once.
+
+## Connecting your Blocket login
+
+Blocket has no password (it mails a code), and the login cookie must never be
+visible to a session nor sit on disk. The extension can read only a level 1
+`api-token` of the vault, so the cookie is carried in sealed form:
+
+1. `vault_list`: is there a web-login entry `blocket`? If not: `browser_open`
+   `https://www.blocket.se/messages`, type your Blocket email address, fetch the
+   code with `gmail_search` `from:account@vend.com newer_than:1d` (or
+   `outlook_search`) and type it; then press "Verifiera med BankID" in a
+   conversation, Fortsätt, and hand the page over with `browser_wait_for_user`
+   (BankID is yours); then `browser_save_login` with name `blocket`, and
+   `browser_close`.
+2. If the entry exists but the login expired or BankID is asked for:
+   `vault_browser_open` entry `blocket` at `https://www.blocket.se/messages`, the
+   same steps with the `vault_browser_*` tools, and `vault_browser_close` (which
+   saves); then connect again.
+3. `blocket_connect` makes a one-use RSA key in memory (valid 30 minutes) and
+   gives the exact `vault_run` call: a short script, run with `bun -e` (or
+   `node -e`) on the entry `blocket`, that reads the saved login and prints only
+   the `__flt` cookie encrypted for that key. Pass the printed line back as
+   `sealed`: the extension decrypts it in memory, checks the login against
+   Blocket, and files it with `api.vault.file` as the entry `blocket-session`.
+   You confirm a card; keep level 1. Once per login, which lasts about a year.
+
+Every conversation call reads `blocket-session` afresh from the vault. To
+disconnect, delete the vault entry `blocket-session`. Needs a prifly with
+`vault-file` (older ones say so).
 
 ## Checks
 
 `bun test`, `bun run typecheck`, `bun run check`. Tests run over trimmed,
-invented fixtures in `test/fixtures/` (no real ads or sellers) and never
-touch the network. `bun smoke.ts [vehicle ad link]` is a by-hand live run of
+invented fixtures in `test/fixtures/` and `test/data.ts` (no real ads, sellers,
+ids or messages) and never touch the network; the sealing test runs the real
+script with `bun` on an invented saved login. `bun smoke.ts [vehicle ad link]` is a by-hand live run of
 the real tools: at most five requests, through the same limits, so it takes one
 to two minutes.

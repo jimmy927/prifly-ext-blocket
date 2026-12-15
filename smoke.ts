@@ -10,10 +10,12 @@
 
 import type { ExtensionToolContext } from "@prifly/extension-api";
 import { Blocket } from "./client";
+import { makeServices } from "./services";
 import { blocketTools } from "./tools";
 
 const client = new Blocket();
-const tools = blocketTools(() => client);
+const services = makeServices(client, () => ({ vault: undefined, features: undefined }));
+const tools = blocketTools(() => services);
 const ctx = {
   session: "smoke",
   signal: new AbortController().signal,
