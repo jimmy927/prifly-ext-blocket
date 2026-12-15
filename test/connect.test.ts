@@ -168,6 +168,13 @@ test("every vault.file outcome has its own answer, and none shows the cookie", a
   const refused = await outcome({ outcome: "refused", message: `no card for ${TOKEN}` });
   expect(refused).toContain("refused");
   expect(refused).not.toContain(TOKEN);
+  const reported = await outcome({
+    outcome: "failed",
+    message: `disk said ${TOKEN}`,
+    produced: false,
+  } as unknown as VaultFileResult);
+  expect(reported).toContain("Filing failed: disk said [hidden]; nothing was stored.");
+  expect(reported).not.toContain(TOKEN);
   const failed = await outcome(new Error(`boom ${TOKEN}`));
   expect(failed).toContain("failed");
   expect(failed).not.toContain(TOKEN);
@@ -179,12 +186,13 @@ test("an older prifly without vault.file: say it must be updated, and keep the k
     const start = await connect(h);
     const printed = await runScript(start, [cookie()]);
     expect(await connect(h, printed)).toContain("prifly must be updated");
+    expect(await connect(h, printed)).toContain("prifly must be updated");
     expect(h.vault.filed).toEqual([]);
     expect(h.seen).toEqual([]);
   }
 });
 
-test("a tool answer, error or log never holds the cookie", async () => {
+test("no tool answer holds the cookie", async () => {
   const h = harness(signedIn(), { token: TOKEN });
   const answers = [
     await h.call("blocket_messages", {}),
@@ -192,4 +200,39 @@ test("a tool answer, error or log never holds the cookie", async () => {
     await connect(h),
   ];
   for (const a of answers) expect(a).not.toContain(TOKEN);
+});
+
+test("a script line that says blocket-error gets its own answer", async () => {
+  const h = harness(signedIn());
+  await connect(h);
+  expect(await connect(h, "blocket-error: could not read the saved login")).toContain(
+    "could not read the saved login",
+  );
+});
+
+test("re-connecting with the cookie already in use still checks it with Blocket, and an expired one is not filed", async () => {
+  let out = false;
+  const h = harness((url) => (out ? redirect("https://www.blocket.se/login") : signedIn()(url)), {
+    token: TOKEN,
+  });
+  await h.call("blocket_messages", {});
+  const before = h.seen.length;
+  out = true;
+  const printed = await runScript(await connect(h), [cookie()]);
+  expect(await connect(h, printed)).toContain("has expired");
+  expect(h.seen).toHaveLength(before + 1);
+  expect(h.vault.filed).toEqual([]);
+});
+
+test("a keep-the-key check: once vault.file exists, the same line connects", async () => {
+  let ready = false;
+  const h = harness(signedIn(), {
+    file: async () => {
+      ready = true;
+      return { outcome: "accepted", level: 1 };
+    },
+  });
+  const printed = await runScript(await connect(h), [cookie()]);
+  expect(await connect(h, printed)).toContain("is connected");
+  expect(ready).toBe(true);
 });

@@ -1,6 +1,6 @@
 ## Blocket
 
-The `blocket_*` tools search Blocket (blocket.se), Sweden's classifieds site, read single ads, and, once the reader has connected their Blocket login, read the reader's own conversations and price offers. They only read: no tool messages a seller, bids, accepts or declines an offer, saves, reports or posts. Searches and ads are public and use no login; only the two conversation tools use the reader's login.
+The `blocket_*` tools search Blocket (blocket.se), Sweden's classifieds site, read single ads, and, once the reader has connected their Blocket login, read the reader's own conversations and price offers. They only read: no tool messages a seller, bids, accepts or declines an offer, saves, reports or posts. Searches and ads are public and use no login; only `blocket_connect` (once, to check it) and the two conversation tools use the reader's login.
 
 - `blocket_search`: Torget, everything that is not a vehicle (`query`, `category` or `subCategory`, `location` = county or list of counties, `priceMin`, `priceMax`, `sellerType` private/company, `sort` relevance/newest/oldest/price_asc/price_desc, `page`, `limit`). Needs a query or a category.
 - `blocket_search_cars`: used cars (also `make`, `yearMin`/`yearMax`, `mileageMin`/`mileageMax` in Swedish mil, `fuel`, `transmission`, `bodyType`, `horsepowerMin`/`horsepowerMax`; sorts by year and mileage too).

@@ -122,7 +122,8 @@ test("401 on the list: the login has expired, nothing is paused, the next call g
   expect(first).toContain("sign in again");
   signedOut = false;
   expect(await h.call(LIST, {})).toContain("Phone X");
-  expect(h.seen).toHaveLength(3);
+  // The expired answer forgot the user id: /messages, the 401, /messages again, the list.
+  expect(h.seen).toHaveLength(4);
 });
 
 test("a redirect to a login page: the login has expired, nothing is paused", async () => {

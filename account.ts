@@ -82,6 +82,7 @@ export class Account {
   /** Check an `/messages` or JSON answer to an account call; throws a one-line answer for each failure. */
   private check(answer: Answer, want: "json" | "html"): void {
     if (answer.status === 401 || (answer.status >= 300 && answer.status < 400)) {
+      this.ids = null;
       throw new BlocketError(EXPIRED);
     }
     if (answer.status === 403) throw new BlocketError(EID_NEEDED);
@@ -100,6 +101,12 @@ export class Account {
         `Blocket answered with ${answer.contentType || "no content type"} instead of ${want === "json" ? "message data" : "the messages page"}, likely a bot check`,
       );
     }
+  }
+
+  /** Like `loginId`, but always asks Blocket: a login is checked before it is filed. */
+  async verify(token: string, signal?: AbortSignal): Promise<string> {
+    this.ids = null;
+    return await this.loginId(token, signal);
   }
 
   /** The user id of `token`'s login, from cache or from one `/messages` request. */

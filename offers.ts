@@ -58,7 +58,7 @@ export function amountOf(header: string | null): string | null {
   if (m === null || m[1] === undefined) return null;
   const n = Number(m[1].replace(/\s/g, "").replace(",", "."));
   if (!Number.isFinite(n)) return null;
-  const [whole = "0", decimals] = String(n).split(".");
+  const [whole = "0", decimals] = m[1].replace(/\s/g, "").replace(",", ".").split(".");
   return `${thousands(Number(whole))}${decimals === undefined ? "" : `,${decimals}`} kr`;
 }
 

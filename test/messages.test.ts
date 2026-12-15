@@ -116,7 +116,7 @@ test("amounts are read with a plain, no-break or narrow no-break space", () => {
     expect(amountOf(`Du skickade ett prisförslag på 2${sep}500${sep}kr`)).toBe("2 500 kr");
   }
   expect(amountOf("Du skickade ett prisförslag på 900 kr")).toBe("900 kr");
-  expect(amountOf("prisförslag på 1 250,50 kr")).toBe("1 250,5 kr");
+  expect(amountOf("prisförslag på 1 250,50 kr")).toBe("1 250,50 kr");
   expect(amountOf("prisförslag på 1.500 kr")).toBeNull();
   expect(amountOf("Hurra, varan är din!")).toBeNull();
   expect(amountOf(null)).toBeNull();

@@ -53,7 +53,7 @@ code stays conservative and enforces, for all sessions together
 
 - **Read only**: HTTP GET only, to `https://www.blocket.se` only. Searches
   and ads are public and send no cookie (`credentials: "omit"`). Only the
-  conversation tools send your Blocket login (the `__flt` cookie, nothing
+  connect and conversation tools send your Blocket login (the `__flt` cookie, nothing
   else), and only to `/messages` and the two message-list paths of
   `/messages/api/conversations/users/<id>/` (an allowlist in `client.ts`),
   through the same queue. Never a write: no messaging, bidding, accepting or

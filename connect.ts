@@ -11,9 +11,13 @@
  */
 
 import { constants, generateKeyPairSync, type KeyObject, privateDecrypt } from "node:crypto";
+import type { VaultFileResult as KnownResult } from "@prifly/extension-api";
 import { z } from "zod";
 import { type Account, type Env, SESSION_ENTRY } from "./account";
 import { type Blocket, BlocketError, SESSION_VALUE } from "./client";
+
+/** Newer prifly also answers `failed`; the installed types predate it. */
+type VaultFileResult = KnownResult | { outcome: "failed"; message: string; produced?: boolean };
 
 export const KEY_LIFETIME_MS = 30 * 60 * 1000;
 export const PREFIX = "blocket-sealed:";
@@ -44,6 +48,7 @@ export function scriptFor(publicKey: string): string {
     'const k=(s.cookies||[]).find(x=>x.name==="__flt"&&typeof x.value==="string"&&x.value&&typeof x.domain==="string"&&(x.domain.replace(/^\\./,"")==="blocket.se"||x.domain.endsWith(".blocket.se"))&&!(x.expires>0&&x.expires<=t));',
     'if(!k){console.log("blocket-not-signed-in: the saved login has no unexpired __flt cookie for blocket.se");process.exit(0)}',
     'const key=c.createPublicKey({key:Buffer.from(P,"base64"),format:"der",type:"spki"});',
+    'if(Buffer.byteLength(k.value)>190){console.log("blocket-error: the login value is too long to seal");process.exit(0)}',
     'console.log("blocket-sealed:"+c.publicEncrypt({key,padding:c.constants.RSA_PKCS1_OAEP_PADDING,oaepHash:"sha256"},Buffer.from(k.value)).toString("base64"))',
     '}catch(e){console.log("blocket-error: could not read the saved login")}',
   ].join("");
@@ -96,7 +101,9 @@ export class Connector {
       throw new BlocketError(
         line.startsWith("blocket-not-signed-in")
           ? "The saved login has no Blocket login: follow the sign-in steps in the Blocket instructions, then connect again from the start."
-          : `That is not the line the script prints (it starts with "${PREFIX}"): ${again}`,
+          : line.startsWith("blocket-error")
+            ? `The script could not read the saved login (${line.slice(0, 120)}): sign in again with sign-in step 2 in the Blocket instructions, then ${again}`
+            : `That is not the line the script prints (it starts with "${PREFIX}"): ${again}`,
       );
     }
     let value: string;
@@ -131,24 +138,26 @@ export class Connector {
     const hide = (text: string) => text.split(token).join("[hidden]");
     let loginId: string;
     try {
-      loginId = await this.account.loginId(token, signal);
+      loginId = await this.account.verify(token, signal);
     } catch (caught) {
-      if (caught instanceof BlocketError) throw new BlocketError(hide(caught.message));
+      if (caught instanceof BlocketError) {
+        throw new BlocketError(
+          `${hide(caught.message)} The key is used up: to try again call blocket_connect without arguments.`,
+        );
+      }
       throw caught;
     }
-    let result: Awaited<ReturnType<NonNullable<typeof vault.file>>>;
+    let result: VaultFileResult;
     try {
-      result = await vault.file(SESSION_ENTRY, {
+      result = (await vault.file(SESSION_ENTRY, {
         token,
         host: "www.blocket.se",
         label: "Blocket login session",
         why: "Lets the Blocket extension read your Blocket conversations (read-only; it never writes or sends).",
-      });
+      })) as VaultFileResult;
     } catch (caught) {
       const why = caught instanceof Error ? caught.message : String(caught);
-      throw new BlocketError(
-        `Filing the login in the vault failed (${hide(why)}); nothing was stored.`,
-      );
+      throw new BlocketError(`Filing failed: ${hide(why)}; nothing was stored.`);
     }
     switch (result.outcome) {
       case "accepted":
@@ -159,6 +168,8 @@ export class Connector {
         return "The reader declined on the card: nothing was stored, and Blocket is not connected.";
       case "timed out":
         return "The card timed out with no answer: nothing was stored. Call blocket_connect again to start over.";
+      case "failed":
+        return `Filing failed: ${hide(result.message)}; nothing was stored.`;
       case "refused":
         return `prifly refused to file the login: ${hide(result.message)}. Nothing was stored.`;
       default:
