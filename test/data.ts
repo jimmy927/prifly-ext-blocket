@@ -185,13 +185,74 @@ export const ACCEPTED = (tx = TX1, sent = "2026-12-13T11:00:00") =>
     tx,
   });
 
-type Pages = { list?: unknown; conversation?: unknown; loginPage?: Response };
+export type StatusSpec = {
+  bid?: string | null;
+  steps?: { id: string; title: string; text: string; state: string }[];
+};
 
-/** A signed-in Blocket: the messages page and the two JSON answers. */
+/** A buy status page built the way Blocket builds it: its data in a base64 `data-props` attribute. */
+export function statusPage(transactionState: string, spec: StatusSpec = {}): string {
+  const props = {
+    canUseHotjar: false,
+    uiData: {
+      context: { adId: 28000001, transactionId: TX1, transactionState },
+      sections: {
+        head: { title: "Status för köpet", text: "Phone X", bidString: spec.bid ?? "650 kr" },
+        statusTimeline: {
+          title: "Status",
+          steps: spec.steps ?? [
+            {
+              id: "madeBid",
+              title: "Prisförslaget skickat",
+              text: "Nu behöver du bara vänta.<br><br>Om säljaren tackar nej återbetalas pengarna.",
+              state: "CURRENT",
+            },
+          ],
+        },
+      },
+    },
+    lang: "sv",
+  };
+  const b64 = Buffer.from(JSON.stringify(props)).toString("base64");
+  return `<html><body><broadcast-podlet data-props="e30="></broadcast-podlet><tjt-transaction-overview-layout data-props="${b64}"></tjt-transaction-overview-layout></body></html>`;
+}
+
+export const WITHDRAWN_STEPS = [
+  {
+    id: "madeBid",
+    title: "Prisförslaget skickat",
+    text: "Nu behöver du bara vänta.",
+    state: "WITHDRAWN",
+  },
+  {
+    id: "bidCanceled",
+    title: "Du drog tillbaka prisförslaget",
+    text: "Pengarna betalas tillbaka till ditt konto.",
+    state: "CANCELED",
+  },
+];
+
+type Pages = {
+  list?: unknown;
+  conversation?: unknown;
+  loginPage?: Response;
+  /** Status pages by transaction id; a transaction not listed answers as still waiting (BID_MADE). */
+  status?: Record<string, Response | (() => Response)>;
+};
+
+function statusAnswer(pages: Pages, tx: string): Response {
+  const page = pages.status?.[tx];
+  if (page === undefined) return html(statusPage("BID_MADE"));
+  return typeof page === "function" ? page() : page;
+}
+
+/** A signed-in Blocket: the messages page, the two JSON answers and buy status pages. */
 export function signedIn(pages: Pages = {}): Route {
   return (url) => {
     const path = new URL(url).pathname;
     if (path === "/messages") return pages.loginPage ?? html(messagesPage());
+    const tx = /^\/recommerce\/transactions\/status\/buy\/([0-9a-f-]{36})$/.exec(path)?.[1];
+    if (tx !== undefined) return statusAnswer(pages, tx);
     if (path.endsWith("/conversationgroups")) return json(pages.list ?? [group()]);
     if (path.endsWith("/messages") && path.includes("/conversations/")) {
       return json(pages.conversation ?? messages([]));

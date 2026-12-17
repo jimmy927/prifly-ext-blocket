@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { GAP_MIN_MS, USER_AGENT } from "../client";
-import { CONV, LOGIN_ID, messagesPage, problem, signedIn, TOKEN } from "./data";
+import { CONV, LOGIN_ID, messagesPage, problem, signedIn, TOKEN, TX1 } from "./data";
 import { harness, html, json, redirect } from "./harness";
 
 const cookieOf = (init: RequestInit | undefined) => new Headers(init?.headers).get("cookie");
@@ -63,9 +63,13 @@ test("the cookie goes only to the account paths, never to a search or an ad", as
   expect(h.seen[1]?.init.method).toBe("GET");
 });
 
-test("the client sends the cookie to nothing but the three allowed paths, and only a cookie-shaped value", async () => {
+test("the client sends the cookie to nothing but the four allowed paths, and only a cookie-shaped value", async () => {
   const h = harness(signedIn());
   const bad = [
+    `/recommerce/transactions/status/sell/${TX1}`,
+    `/recommerce/transactions/status/buy/${TX1}/x`,
+    "/recommerce/transactions/status/buy/not-a-uuid",
+    `/recommerce/transactions/api/cancel/transaction`,
     "/messages/",
     "/messages/id/abc",
     "/recommerce/forsale/search/api/search/SEARCH_ID_BAP_COMMON",
@@ -84,10 +88,13 @@ test("the client sends the cookie to nothing but the three allowed paths, and on
     "/messages",
     `/messages/api/conversations/users/${LOGIN_ID}/conversationgroups?offset=0&limit=20`,
     `/messages/api/conversations/users/${LOGIN_ID}/conversations/${CONV}/messages?order=desc&size=50`,
+    `/recommerce/transactions/status/buy/${TX1}`,
   ]) {
     await h.client.account(ok, TOKEN);
   }
-  expect(h.seen).toHaveLength(3);
+  expect(h.seen).toHaveLength(4);
+  // The status page is asked for as a page, not as data.
+  expect(new Headers(h.seen[3]?.init.headers).get("accept")).toContain("text/html");
 });
 
 test("account calls and searches share one queue and one gap", async () => {

@@ -7,7 +7,7 @@
  *   and cookie-free (`credentials: "omit"`, no cookie header). The reader's
  *   own messages are read with `account`, the one call that sends a cookie
  *   (`__flt`, the reader's Blocket login, given per call and never kept here),
- *   and only on the three paths in `ACCOUNT_PATHS`; it uses the same queue.
+ *   and only on the paths in `ACCOUNT_PATHS`; it uses the same queue.
  * - One request at a time: calls queue behind each other.
  * - A random `GAP_MIN_MS` to `GAP_MAX_MS` between the start of one request and
  *   the next, drawn anew after each; a call made later than that goes at once.
@@ -23,6 +23,8 @@
  *   to another blocket.se ad page, again through the queue.
  */
 
+import { STATUS_PATH } from "./status";
+
 export const ORIGIN = "https://www.blocket.se";
 export const USER_AGENT = "prifly-ext-blocket/0.2.0 (read-only; one request at a time)";
 export const GAP_MIN_MS = 15_000;
@@ -30,9 +32,10 @@ export const GAP_MAX_MS = 30_000;
 export const TIMEOUT_MS = 15_000;
 export const REFUSAL_PAUSE_MS = 60 * 60 * 1000;
 
-/** The only paths a cookie is ever sent to: the messages page and the two message lists. */
+/** The only paths a cookie is ever sent to: the messages page, the two message lists and a buy transaction's status page. */
 export const ACCOUNT_PATHS: readonly RegExp[] = [
   /^\/messages$/,
+  STATUS_PATH,
   /^\/messages\/api\/conversations\/users\/\d{1,20}\/conversationgroups$/,
   /^\/messages\/api\/conversations\/users\/\d{1,20}\/conversations\/[A-Za-z0-9_-]{1,200}\/messages$/,
 ];
@@ -176,7 +179,7 @@ export class Blocket {
         ),
       );
     }
-    const want: Want = url.pathname === "/messages" ? "html" : "json";
+    const want: Want = url.pathname.startsWith("/messages/api/") ? "json" : "html";
     return this.enqueue(url.href, ACCEPT[want], `__flt=${token}`, signal);
   }
 

@@ -31,9 +31,11 @@ price offer on the phone?") and the session answers through seven tools:
   why an offer ended; the amount and real state come from the next tool.
 - `blocket_conversation` (`id` or a `https://www.blocket.se/messages/id/<id>`
   link): one conversation: its price offers first (amount, when sent, your
-  note, the real state from Blocket's message type: waiting, accepted,
-  declined or expired, with the status page), then the latest 50 messages
-  oldest first, times in Stockholm time.
+  note, the real state: waiting, accepted, declined, expired or withdrawn,
+  with the status page), then the latest 50 messages oldest first, times in
+  Stockholm time. An offer of yours that the messages leave open is checked
+  on its status page, since a withdrawn offer leaves no message (at most 3
+  per call, one request each).
 
 Names are matched without case or Swedish letters (`vastra gotaland`,
 `automatisk`, `volvo`); the known values are in `codes.json`, taken from the
@@ -105,6 +107,16 @@ checked against live answers on 2026-12-13:
   is taken from the message type, never its wording, and a type this
   extension does not know is shown as Blocket's own words next to the last
   known state, never guessed. Checked live on 2026-12-15.
+- An offer's status page (needs the login):
+  `GET /recommerce/transactions/status/buy/<transaction>`, read only for one
+  of your offers the messages leave open (still waiting, or its own message
+  missing), newest first, at most 3 per conversation call. Blocket writes no
+  message when you withdraw an offer; only this page says so. Its state is in
+  the page's base64 `data-props` attribute, `uiData.context.transactionState`:
+  `BID_MADE` (waiting), `BID_CANCELED` (withdrawn by you), `BID_DECLINED`,
+  `BID_TIMED_OUT` (expired) and `SELLER_ACCEPTED`, plus the bid and the steps.
+  This state wins over the message type, and a state not listed here is shown
+  verbatim. Checked live on 2026-12-17.
 
 Every answer is checked; each of these is one line back to the session: no
 hits, an ad removed or not found (HTTP 404/410), a refusal or rate limit

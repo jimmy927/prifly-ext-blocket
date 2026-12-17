@@ -5,9 +5,15 @@
  * seen with text saying the seller declined). Nothing is guessed: a type this
  * file does not know is shown as Blocket's own words next to the last state
  * that is known.
+ *
+ * The messages cannot show everything: an offer the buyer withdrew leaves no
+ * message at all, and an accepted offer has been seen with only the accepting
+ * message. So an offer the messages leave open is checked on its status page
+ * (`applyStatus`), and what that page says wins over the messages.
  */
 
 import { thousands } from "./results";
+import type { Status } from "./status";
 import { stockholm } from "./time";
 
 export const BID_HOURS = 48;
@@ -22,7 +28,7 @@ export type SystemMessage = {
   link: string | null;
 };
 
-type Known = "waiting" | "accepted" | "declined" | "expired";
+type Known = "waiting" | "accepted" | "declined" | "expired" | "withdrawn";
 
 export type Offer = {
   transaction: string;
@@ -37,6 +43,10 @@ export type Offer = {
   accepted: string | null;
   /** The newest message of this transaction when its type is not known. */
   unknown: SystemMessage | null;
+  /** What the status page said, when it was read; its state then wins. */
+  status: Status | null;
+  /** Why the status page was not read, for an offer the messages leave open. */
+  unchecked: string | null;
 };
 
 const OUTCOMES: Record<string, Known> = {
@@ -44,6 +54,38 @@ const OUTCOMES: Record<string, Known> = {
   TJT_TIMER_CANCELLED_TRANSACTION_BUYER: "expired",
   TJT_BID_ACCEPTED_BUYER: "accepted",
 };
+
+/** A status page's `transactionState`, as seen live on 2026-12-17. */
+const STATUS_STATES: Record<string, Known> = {
+  BID_MADE: "waiting",
+  BID_CANCELED: "withdrawn",
+  BID_DECLINED: "declined",
+  BID_TIMED_OUT: "expired",
+  SELLER_ACCEPTED: "accepted",
+};
+
+/** A buyer's offer whose state the messages do not settle: still waiting, or its own message missing. */
+export function isOpen(offer: Offer): boolean {
+  return (
+    !offer.seller && offer.link !== null && (offer.state === "waiting" || offer.header === null)
+  );
+}
+
+/** Set an offer's state from its status page; a state this file does not know is kept verbatim. */
+export function applyStatus(offer: Offer, status: Status): void {
+  offer.status = status;
+  offer.unchecked = null;
+  const known = STATUS_STATES[status.state];
+  if (known === undefined) return;
+  offer.state = known;
+  offer.unknown = null;
+  if (known === "accepted") {
+    const said = [status.step?.title, status.step?.text].filter(Boolean).join(": ");
+    offer.accepted = said || offer.accepted;
+  } else {
+    offer.accepted = null;
+  }
+}
 
 /** The transaction id of a `.../transactions/status/<buy|sell>/<id>` link. */
 export function transactionOf(link: string | null): string | null {
@@ -77,6 +119,8 @@ function startOffer(m: SystemMessage, transaction: string): Offer {
     state: seller ? null : "waiting",
     accepted: null,
     unknown: seller ? m : null,
+    status: null,
+    unchecked: null,
   };
 }
 
@@ -121,17 +165,23 @@ function stateText(offer: Offer, later: boolean, now: number): string {
   }
   if (offer.state === "declined") return "declined by the seller";
   if (offer.state === "expired") return "expired";
-  if (offer.state === "waiting") {
-    if (later) {
-      return "no outcome shown, and a later offer followed it: what happened to this one is not known";
-    }
-    if (offer.sentAt === null) return "waiting for the seller (no time known)";
-    const ends = offer.sentAt + BID_HOURS * HOUR_MS;
-    return now < ends
-      ? `waiting for the seller; the ${BID_HOURS} hours end ${stockholm(ends)}`
-      : `no answer shown, the ${BID_HOURS} hours have passed (they ended ${stockholm(ends)})`;
-  }
+  if (offer.state === "withdrawn") return "withdrawn by you; Blocket pays the reserved money back";
+  if (offer.state === "waiting") return waitingText(offer, later, now);
   return "state not known";
+}
+
+/** A waiting offer: when its 48 hours end, or that its fate is not known. */
+function waitingText(offer: Offer, later: boolean, now: number): string {
+  const checked = offer.status !== null && STATUS_STATES[offer.status.state] === "waiting";
+  if (later && !checked) {
+    return "no outcome shown, and a later offer followed it: what happened to this one is not known";
+  }
+  if (offer.sentAt === null) return "waiting for the seller (no time known)";
+  const ends = offer.sentAt + BID_HOURS * HOUR_MS;
+  if (now < ends) return `waiting for the seller; the ${BID_HOURS} hours end ${stockholm(ends)}`;
+  return checked
+    ? `still waiting for the seller, though the ${BID_HOURS} hours ended ${stockholm(ends)}`
+    : `no answer shown, the ${BID_HOURS} hours have passed (they ended ${stockholm(ends)})`;
 }
 
 function offerState(offer: Offer, later: boolean, now: number): string {
@@ -141,22 +191,40 @@ function offerState(offer: Offer, later: boolean, now: number): string {
     return `Blocket says: ${said || "(no text)"}`;
   }
   const known = stateText(offer, later, now);
+  const s = offer.status;
+  if (s !== null) {
+    if (STATUS_STATES[s.state] !== undefined) return `${known} (from the status page)`;
+    const step = [s.step?.title, s.step?.text].filter(Boolean).join(" — ");
+    return `the status page says ${s.state}${step ? `: ${step}` : ""} (from the messages: ${known})`;
+  }
   const u = offer.unknown;
-  if (u === null) return known;
+  const unchecked = offer.unchecked === null ? "" : `; status page not read: ${offer.unchecked}`;
+  if (u === null) return `${known}${unchecked}`;
   const said = [u.header, u.text].filter(Boolean).join(" — ");
-  return `Blocket says: ${said || `(a message of type ${u.type ?? "unknown"} without text)`} (last known state: ${known})`;
+  return `Blocket says: ${said || `(a message of type ${u.type ?? "unknown"} without text)`} (last known state: ${known})${unchecked}`;
 }
 
-/** The Offers section; "No price offers." when there are none. */
-export function formatOffers(offers: Offer[], now: number): string {
+/** The amount, from the offer's own message or else from its status page. */
+function amountText(offer: Offer, complete: boolean): string {
+  if (offer.header !== null) {
+    return amountOf(offer.header) ?? `amount not readable, Blocket's header: "${offer.header}"`;
+  }
+  const bid = offer.status?.bid ?? null;
+  if (bid !== null) return `${amountOf(bid) ?? bid} (from the status page)`;
+  return complete
+    ? "amount not shown (this conversation has no message with the offer)"
+    : "amount not shown (the offer is older than these messages)";
+}
+
+/**
+ * The Offers section; "No price offers." when there are none. `complete` says
+ * every message of the conversation came, so a missing offer message is not older.
+ */
+export function formatOffers(offers: Offer[], now: number, complete = false): string {
   if (offers.length === 0) return "## Offers\nNo price offers in these messages.";
   const lines = ["## Offers"];
   offers.forEach((offer, i) => {
-    const amount = offer.header === null ? null : amountOf(offer.header);
-    const what =
-      offer.header === null
-        ? "amount not shown (the offer is older than these messages)"
-        : (amount ?? `amount not readable, Blocket's header: "${offer.header}"`);
+    const what = amountText(offer, complete);
     const kind = offer.seller ? "offer received" : "offer";
     const parts = [
       `${i + 1}. ${kind}: ${what}`,

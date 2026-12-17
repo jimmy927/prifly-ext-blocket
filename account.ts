@@ -124,6 +124,14 @@ export class Account {
     return loginId;
   }
 
+  /** GET one of the login's HTML pages (a buy transaction's status page) and return its text. */
+  async page(path: string, signal?: AbortSignal): Promise<string> {
+    const token = await this.token();
+    const answer = await this.client.account(path, token, signal);
+    this.check(answer, "html");
+    return answer.text;
+  }
+
   /** GET one JSON path for the connected login; `pathOf` gets the user id. */
   async json(pathOf: (loginId: string) => string, signal?: AbortSignal): Promise<unknown> {
     const token = await this.token();
