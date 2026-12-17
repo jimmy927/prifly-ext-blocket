@@ -504,9 +504,7 @@ test("a 404 on the conversation list, and other statuses, keep the API-changed m
     const status = tool === "blocket_messages" ? 404 : 418;
     const h = harness(
       (url) =>
-        new URL(url).pathname.includes(fail)
-          ? new Response("x", { status })
-          : signedIn()(url),
+        new URL(url).pathname.includes(fail) ? new Response("x", { status }) : signedIn()(url),
       { token: TOKEN },
     );
     const e = await h.call(tool, args).catch((x: Error) => x.message);
