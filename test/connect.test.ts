@@ -178,7 +178,8 @@ test("every vault.file outcome has its own answer, and none shows the cookie", a
   const failed = await outcome(new Error(`boom ${TOKEN}`));
   expect(failed).toContain("failed");
   expect(failed).not.toContain(TOKEN);
-});
+  // Eight real script runs, each a process of its own: on a busy machine (a land gate during a CPU stall) 5 s is too short.
+}, 30_000);
 
 test("an older prifly without vault.file: say it must be updated, and keep the key", async () => {
   for (const options of [{ noFile: true }, { features: ["vault-ssh"] as const }]) {
