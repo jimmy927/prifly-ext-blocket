@@ -61,6 +61,9 @@ async function readStatus(
     return false;
   }
 }
+/** A 404 on one conversation: Blocket removes the conversation of a withdrawn offer. */
+export const CONVERSATION_GONE =
+  "The conversation is gone (a withdrawn offer removes it, or the id is wrong). Check blocket_messages for the current list.";
 const ID = /^[A-Za-z0-9_-]{16,200}$/;
 
 const Text = z.string().nullish();
@@ -154,6 +157,7 @@ export async function readConversation(
     (login) =>
       `/messages/api/conversations/users/${login}/conversations/${id}/messages?order=desc&size=${PAGE_SIZE}`,
     signal,
+    CONVERSATION_GONE,
   );
   const parsed = Answer.safeParse(body);
   if (!parsed.success) throw new Error(shapeChanged("conversation answer", parsed.error));

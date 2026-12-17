@@ -80,7 +80,7 @@ export class Account {
   }
 
   /** Check an `/messages` or JSON answer to an account call; throws a one-line answer for each failure. */
-  private check(answer: Answer, want: "json" | "html"): void {
+  private check(answer: Answer, want: "json" | "html", gone?: string): void {
     if (answer.status === 401 || (answer.status >= 300 && answer.status < 400)) {
       this.ids = null;
       throw new BlocketError(EXPIRED);
@@ -91,6 +91,7 @@ export class Account {
         `Blocket answered HTTP ${answer.status} (a fault on its side); try again later.`,
       );
     }
+    if (answer.status === 404 && gone !== undefined) throw new BlocketError(gone);
     if (answer.status !== 200) {
       throw new BlocketError(
         `Blocket's messages answered HTTP ${answer.status} where they used to answer with data: its API has changed and this extension needs an update.`,
@@ -132,12 +133,19 @@ export class Account {
     return answer.text;
   }
 
-  /** GET one JSON path for the connected login; `pathOf` gets the user id. */
-  async json(pathOf: (loginId: string) => string, signal?: AbortSignal): Promise<unknown> {
+  /**
+   * GET one JSON path for the connected login; `pathOf` gets the user id.
+   * `gone` is the message for a 404 when that means the thing asked for no longer exists.
+   */
+  async json(
+    pathOf: (loginId: string) => string,
+    signal?: AbortSignal,
+    gone?: string,
+  ): Promise<unknown> {
     const token = await this.token();
     const loginId = await this.loginId(token, signal);
     const answer = await this.client.account(pathOf(loginId), token, signal);
-    this.check(answer, "json");
+    this.check(answer, "json", gone);
     try {
       return JSON.parse(answer.text);
     } catch {
